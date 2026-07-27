@@ -20,7 +20,6 @@ static const char *TAG = "MAIN";
 static tasks::SensorTaskParams s_sensor_params;
 static tasks::MqttTaskParams s_mqtt_params;
 static tasks::ButtonTaskParams s_button_params;
-static Button my_btn(GPIO_NUM_4);
 
 extern "C" void app_main(void)
 {
@@ -70,9 +69,9 @@ extern "C" void app_main(void)
     s_mqtt_params.mqtt_client = &mqtt;
 
     s_button_params.data_queue = main_queue;
-    s_button_params.btn = &my_btn;
 
     HardcoreGPIO::Gpio<8>::set_high();
+    ESP_ERROR_CHECK(gpio_install_isr_service(0));
 
     // Стек 3072 байт, приоритеты: Сенсор = 5, MQTT = 4
     xTaskCreate(tasks::sensor_task_entry, "sensor_task", 3072, &s_sensor_params, 5, NULL);
