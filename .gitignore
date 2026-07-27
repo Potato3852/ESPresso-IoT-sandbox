@@ -1,0 +1,26 @@
+# OS & Editor junk
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ESP-IDF / C++ build artifacts
+**/build/
+**/managed_components/
+sdkconfig.old
+sdkconfig
+dependencies.lock
+
+# Go / Backend artifacts
+/Backend/telemetry-service/bin/
+*.exe
+*.dll
+*.so
+*.dylib
+*.out
+
+# Environment & Local secrets
+.env
+*.local
