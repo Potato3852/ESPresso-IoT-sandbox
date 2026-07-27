@@ -78,17 +78,22 @@ private:
     static_assert(PinNumber <= 21, "Invalid GPIO pin number for ESP32-C3!");
     static constexpr uint32_t BIT_MASK = 1UL << PinNumber;
 
-    static void write_reg(uint32_t reg_addr, uint32_t value) {
+    static void write_reg(uint32_t reg_addr, uint32_t value) noexcept {
         *reinterpret_cast<volatile uint32_t*>(reg_addr) = value;
     }
-    static uint32_t read_reg(uint32_t reg_addr) {
+    static uint32_t read_reg(uint32_t reg_addr) noexcept {
         return *reinterpret_cast<volatile uint32_t*>(reg_addr);
     }
     
     static constexpr uint32_t PIN_CONFIG_REG = GPIO_PIN0_REG + (PinNumber * 4);
     static constexpr uint32_t IO_MUX_REG = IO_MUX_GPIO0_REG + (PinNumber * 4);
-    static constexpr uint32_t PULL_UP_BIT   = 1UL << 7;
-    static constexpr uint32_t PULL_DOWN_BIT = 1UL << 8;
+
+    static constexpr uint32_t PAD_DRIVER_BIT = 1UL << 2;
+    static constexpr uint32_t PULL_DOWN_BIT  = 1UL << 7;
+    static constexpr uint32_t PULL_UP_BIT    = 1UL << 8;
+    static constexpr uint32_t FUN_IE_BIT     = 1UL << 9;
+    static constexpr uint32_t MCU_SEL_MASK   = 0b111 << 12;
+    static constexpr uint32_t MCU_SEL_GPIO   = 1UL << 12;
 
 public:
     /**
@@ -106,15 +111,35 @@ public:
      * @brief Sets the operating mode of the GPIO pin.
      * @param mode Input, Output, or OpenDrain.
      */
-    static void set_mode(Mode mode) {
-        (mode == Mode::Output) ? write_reg(GPIO_ENABLE_W1TS_REG, BIT_MASK) : write_reg(GPIO_ENABLE_W1TC_REG, BIT_MASK);
+    static void set_mode(Mode mode) noexcept {
+        uint32_t pin_reg = read_reg(PIN_CONFIG_REG);
+        uint32_t mux_reg = read_reg(IO_MUX_REG);
+
+        mux_reg &= ~MCU_SEL_MASK;
+        mux_reg |= MCU_SEL_GPIO;
+        mux_reg |= FUN_IE_BIT;
+
+        if (mode == Mode::Input) {
+            write_reg(GPIO_ENABLE_W1TC_REG, BIT_MASK);
+            pin_reg &= ~PAD_DRIVER_BIT;
+        } else {
+            write_reg(GPIO_ENABLE_W1TS_REG, BIT_MASK);
+            if (mode == Mode::OpenDrain) {
+                pin_reg |= PAD_DRIVER_BIT;
+            } else {
+                pin_reg &= ~PAD_DRIVER_BIT;
+            }
+        }
+
+        write_reg(PIN_CONFIG_REG, pin_reg);
+        write_reg(IO_MUX_REG, mux_reg);
     }
 
     /**
      * @brief Configures the internal pull-up/pull-down resistors via IO MUX.
      * @param pull None, Up, or Down.
      */
-    static void set_pull(Pull pull) {
+    static void set_pull(Pull pull) noexcept {
         uint32_t reg_val = read_reg(IO_MUX_REG);
 
         reg_val &= ~(PULL_UP_BIT | PULL_DOWN_BIT);
@@ -129,31 +154,31 @@ public:
     }
 
     //** @brief Sets the pin output to logical High (3.3V). */
-    static void set_high() { write_reg(GPIO_OUT_W1TS_REG, BIT_MASK); }
+    static void set_high() noexcept { write_reg(GPIO_OUT_W1TS_REG, BIT_MASK); }
 
     /** @brief Sets the pin output to logical Low (0V). */
-    static void set_low() { write_reg(GPIO_OUT_W1TC_REG, BIT_MASK); }
+    static void set_low() noexcept { write_reg(GPIO_OUT_W1TC_REG, BIT_MASK); }
 
     /** @brief Sets the pin to the specified logical level. */
-    static void write(Level level) { (level == Level::High) ? set_high() : set_low(); }
+    static void write(Level level) noexcept { (level == Level::High) ? set_high() : set_low(); }
 
     /** @brief Toggles the current logical output state of the pin. */
-    static void toggle() { (read() == Level::High) ? set_low() : set_high(); }
+    static void toggle() noexcept { (read() == Level::High) ? set_low() : set_high(); }
 
     /**
      * @brief Reads the current logical level of the pin.
      * @return Level::High or Level::Low.
      */
-    [[nodiscard]] static Level read() {
+    [[nodiscard]] static Level read() noexcept {
         uint32_t reg_value = read_reg(GPIO_IN_REG);
         return (reg_value & BIT_MASK) ? Level::High : Level::Low;
     }
 
     /** @brief Checks if the pin is currently High. */
-    [[nodiscard]] static bool is_high() { return read() == Level::High; }
+    [[nodiscard]] static bool is_high() noexcept { return read() == Level::High; }
 
     /** @brief Checks if the pin is currently Low. */
-    [[nodiscard]] static bool is_low()  { return read() == Level::Low; }
+    [[nodiscard]] static bool is_low() noexcept { return read() == Level::Low; }
 
     /**
      * @brief Configures the hardware interrupt trigger type for this pin.
@@ -205,6 +230,7 @@ public:
     static void attach_interrupt(IntrType type) {
         set_interrupt_type(type);
         clear_interrupt();
+        gpio_isr_handler_remove(static_cast<gpio_num_t>(PinNumber));
         gpio_isr_handler_add(static_cast<gpio_num_t>(PinNumber), isr_proxy<Callback>, nullptr);
     }
 };
