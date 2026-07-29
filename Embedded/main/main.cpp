@@ -13,6 +13,7 @@
 #include "MqttTask.hpp"
 #include "Button.hpp"
 #include "gpio_cust.hpp"
+#include "Profiler.hpp"
 
 static const char *TAG = "MAIN";
 
@@ -31,6 +32,23 @@ extern "C" void app_main(void)
         ESP_LOGE(TAG, "Failed to create FreeRTOS Queue!");
         return;
     }
+
+    // Banchmark
+    gpio_set_level(GPIO_NUM_8, 1);
+    HardcoreGPIO::Gpio<8>::set_high();
+
+    {
+        utils::ScopedProfiler prof("ESP-IDF gpio_set_level");
+        gpio_set_level(GPIO_NUM_8, 0);
+        gpio_set_level(GPIO_NUM_8, 1);
+    }
+
+    {
+        utils::ScopedProfiler prof("HardcoreGPIO toggle");
+        HardcoreGPIO::Gpio<8>::toggle();
+        HardcoreGPIO::Gpio<8>::toggle();
+    }
+    // ---
 
     // 2. Инициализация Wi-Fi
     network::WiFiConfig my_wifi_config;
