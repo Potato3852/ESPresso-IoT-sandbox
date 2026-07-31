@@ -1,6 +1,6 @@
 #include "NtcThermistor.hpp"
-#include <cmath>
 #include "esp_log.h"
+#include "Profiler.hpp"
 
 static const char *TAG = "NTC_DRIVER";
 
@@ -28,26 +28,16 @@ std::optional<float> NtcThermistor::readTemperatureCelsius() {
     esp_err_t err = adc_oneshot_read(m_adc_handle, m_channel, &raw_val);
 
     if (err != ESP_OK) {
-        ESP_LOGE("NTC", "ADC read failed");
+        ESP_LOGE(TAG, "ADC read failed");
         return std::nullopt;
     }
 
     if (raw_val <= 0 || raw_val >= 4095) {
-        ESP_LOGW("NTC", "ADC reading out of bounds (Check wiring!)");
+        ESP_LOGW(TAG, "ADC reading out of bounds (Check wiring!)");
         return std::nullopt;
     }
 
-    float resistance = SERIES_RESISTOR / ((4095.0f / static_cast<float>(raw_val)) - 1.0f);
-
-    float steinhart;
-    steinhart = resistance / NOMINAL_RESISTANCE;
-    steinhart = std::log(steinhart);
-    steinhart /= B_COEFFICIENT;
-    steinhart += 1.0f / (NOMINAL_TEMPERATURE + 273.15f);
-    steinhart = 1.0f / steinhart;
-    steinhart -= 273.15f;
-
-    return steinhart;
+    return LUT[raw_val];
 }
 
 } // namespace sensors

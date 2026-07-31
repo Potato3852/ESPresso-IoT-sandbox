@@ -12,7 +12,7 @@ void sensor_task_entry(void* pvParameters) {
 
     while (true) {
         if (auto temp = params->thermistor->readTemperatureCelsius(); temp.has_value()) {
-           messages::UnifiedPacket packet = {};
+            messages::UnifiedPacket packet = {};
             packet.type = messages::PacketType::TEMPERATURE;
             packet.payload.sensor.value = temp.value();
             packet.payload.sensor.timestamp = xTaskGetTickCount();
