@@ -8,6 +8,7 @@
 #pragma once
 #include <cstdint>
 #include "esp_log.h"
+#include "esp_cpu.h"
 
 namespace utils {
 
