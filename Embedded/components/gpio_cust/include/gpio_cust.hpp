@@ -59,7 +59,6 @@ constexpr uint32_t IO_MUX_GPIO0_REG     = IO_MUX_BASE + 0x0004;
 
 /**
  * @brief Concept ensuring the provided callable can be used as an ISR callback.
- * 
  * The callback must be invocable with zero arguments and return void.
  */
 template<typename T>
@@ -69,7 +68,6 @@ concept IsrCallback = requires(T fn) {
 
 /**
  * @brief Zero-cost abstraction HAL for ESP32-C3 GPIO manipulation.
- * 
  * @tparam PinNumber The physical GPIO pin number (0 to 21).
  */
 template <uint8_t PinNumber>
@@ -98,7 +96,6 @@ private:
 public:
     /**
      * @brief Initializes the GPIO pin with the specified mode and pull resistor.
-     * 
      * @param mode Operating mode (default: Output).
      * @param pull Internal pull resistor configuration (default: None).
      */
@@ -210,7 +207,6 @@ public:
     /**
      * @brief Compile-time generated proxy function for the ESP-IDF ISR service.
      * @note This function is loaded into IRAM for zero-latency execution.
-     * 
      * @tparam Callback The user-defined lambda or function to execute.
      */
     template<auto Callback>
@@ -221,7 +217,6 @@ public:
 
     /**
      * @brief Attaches a compile-time callback to the GPIO hardware interrupt.
-     * 
      * @tparam Callback A zero-argument callable satisfying IsrCallback concept.
      * @param type Trigger condition for the interrupt.
      */
